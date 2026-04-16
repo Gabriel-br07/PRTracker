@@ -1,0 +1,48 @@
+/* Tailwind v4: optional legacy config for semantic tokens (see tailwind.config.ts) */
+@config "../../tailwind.config.ts";
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+/* Theme tokens: light/dark surfaces for custom utilities (see tailwind.config.ts). */
+:root {
+  --color-surface: oklch(0.985 0.002 247.84);
+  --color-surface-elevated: oklch(1 0 0);
+  --color-on-surface: oklch(0.21 0.034 264.665);
+  --color-muted: oklch(0.554 0.046 257.417);
+  --color-border: oklch(0.92 0.004 286.32);
+  /* Marketing / page atmosphere (aligned with primary indigo family) */
+  --color-hero-blob-a: oklch(0.72 0.14 278);
+  --color-hero-blob-b: oklch(0.84 0.08 245);
+  --color-hero-blob-c: oklch(0.78 0.1 215);
+  --color-glow-primary: oklch(0.52 0.22 278);
+  --color-preview-chrome: oklch(0.93 0.02 264);
+}
+
+html.dark {
+  --color-surface: oklch(0.21 0.03 264.05);
+  --color-surface-elevated: oklch(0.24 0.03 264.05);
+  --color-on-surface: oklch(0.96 0.01 264.05);
+  --color-muted: oklch(0.68 0.03 256.85);
+  --color-border: oklch(0.34 0.02 264.05);
+  --color-hero-blob-a: oklch(0.42 0.17 278);
+  --color-hero-blob-b: oklch(0.34 0.08 250);
+  --color-hero-blob-c: oklch(0.38 0.12 220);
+  --color-glow-primary: oklch(0.58 0.2 278);
+  --color-preview-chrome: oklch(0.3 0.03 264.05);
+}
+
+/* Shared page backdrop utilities (design tokens; not feature-specific selectors). */
+@layer utilities {
+  .bg-app-atmosphere-base {
+    background-image:
+      radial-gradient(ellipse 120% 80% at 90% -10%, color-mix(in oklch, var(--color-hero-blob-a) 35%, transparent), transparent 55%),
+      radial-gradient(ellipse 100% 60% at 10% 20%, color-mix(in oklch, var(--color-hero-blob-b) 40%, transparent), transparent 50%),
+      radial-gradient(ellipse 80% 50% at 70% 80%, color-mix(in oklch, var(--color-hero-blob-c) 30%, transparent), transparent 45%);
+  }
+
+  .bg-app-atmosphere-subtle {
+    background-image:
+      radial-gradient(ellipse 100% 70% at 50% -20%, color-mix(in oklch, var(--color-hero-blob-a) 22%, transparent), transparent 50%),
+      radial-gradient(ellipse 80% 50% at 0% 100%, color-mix(in oklch, var(--color-hero-blob-b) 18%, transparent), transparent 45%);
+  }
+}
