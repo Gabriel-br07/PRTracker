@@ -1,0 +1,37 @@
+meta {
+  name: dev-login
+  type: http
+  seq: 3
+  tags: smoke
+}
+
+post {
+  url: {{baseUrl}}/auth/dev/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{devEmail}}",
+    "password": "{{devPassword}}"
+  }
+}
+
+script:post-response {
+  const setCookie = res.headers["set-cookie"] || res.headers["Set-Cookie"];
+  const lines = Array.isArray(setCookie) ? setCookie : (setCookie ? [setCookie] : []);
+  for (const line of lines) {
+    const m = String(line).match(/prtracker_csrf=([^;]+)/);
+    if (m) {
+      bru.setVar("csrf", decodeURIComponent(m[1]));
+      break;
+    }
+  }
+}
+
+tests {
+  test("dev login 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

@@ -1,0 +1,18 @@
+meta {
+  name: list-workspaces-unauthorized
+  type: http
+  seq: 2
+  tags: validation
+}
+
+get {
+  url: {{baseUrl}}/workspaces
+  body: none
+  auth: none
+}
+
+tests {
+  test("requires auth", function() {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

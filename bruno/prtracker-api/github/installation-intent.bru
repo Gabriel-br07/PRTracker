@@ -1,0 +1,21 @@
+meta {
+  name: github-installation-intent
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/workspaces/{{workspaceId}}/github/installation-intent
+  body: none
+  auth: none
+}
+
+headers {
+  X-CSRF: {{csrf}}
+}
+
+tests {
+  test("no server error", function() {
+    expect(res.getStatus()).to.be.below(500);
+  });
+}
