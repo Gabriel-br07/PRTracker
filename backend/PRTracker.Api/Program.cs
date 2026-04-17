@@ -1,6 +1,9 @@
 using PRTracker.Api.Auth;
 using PRTracker.Api.Bootstrap;
+using PRTracker.Api.Hosting;
 using PRTracker.Infrastructure;
+
+LocalRepoEnvLoader.LoadIfPresent();
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -49,6 +52,23 @@ builder.Services.AddPrTrackerKafka(builder.Configuration);
 builder.Services.AddPrTrackerAuth(builder.Configuration);
 builder.Services.AddSingleton<PRTracker.Api.Realtime.WorkspaceEventBroadcaster>();
 
+var frontendOrigin = builder.Configuration["Frontend:BaseUrl"]?.TrimEnd('/');
+if (string.IsNullOrWhiteSpace(frontendOrigin))
+{
+    frontendOrigin = "http://localhost:3000";
+}
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins(frontendOrigin)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
 if (args.Length > 0 && string.Equals(args[0], "bootstrap", StringComparison.OrdinalIgnoreCase))
 {
     await using var bootstrapApp = builder.Build();
@@ -62,6 +82,8 @@ var app = builder.Build();
 app.UseMiddleware<PRTracker.Api.Middleware.CorrelationIdMiddleware>();
 app.UseMiddleware<PRTracker.Api.Middleware.ApiExceptionMiddleware>();
 app.UseMiddleware<PRTracker.Api.Middleware.CsrfMiddleware>();
+
+app.UseCors();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

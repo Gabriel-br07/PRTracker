@@ -17,7 +17,7 @@ public sealed class AccessTokenIssuer
         _signingCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
     }
 
-    public string Issue(Guid userId, Guid? workspaceId, string? role)
+    public string Issue(Guid userId, Guid? workspaceId, string? role, string fingerprintHashHex)
     {
         var now = DateTimeOffset.UtcNow;
         var expires = now.Add(_options.AccessTokenTtl);
@@ -26,7 +26,8 @@ public sealed class AccessTokenIssuer
         {
             new(JwtRegisteredClaimNames.Sub, userId.ToString("D")),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
-            new(JwtRegisteredClaimNames.Iat, now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
+            new(JwtRegisteredClaimNames.Iat, now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
+            new(SessionFingerprint.JwtClaimType, fingerprintHashHex)
         };
 
         if (workspaceId is not null)

@@ -20,8 +20,9 @@ public sealed class AccessTokenIssuerTests
         var issuer = new AccessTokenIssuer(options);
         var userId = Guid.NewGuid();
         var workspaceId = Guid.NewGuid();
+        var (_, fpHash) = SessionFingerprint.Generate();
 
-        var token = issuer.Issue(userId, workspaceId, "Admin");
+        var token = issuer.Issue(userId, workspaceId, "Admin", fpHash);
 
         var handler = new JwtSecurityTokenHandler();
         var jwt = handler.ReadJwtToken(token);
@@ -31,6 +32,7 @@ public sealed class AccessTokenIssuerTests
         jwt.Subject.Should().Be(userId.ToString("D"));
         jwt.Claims.Should().Contain(c => c.Type == "workspace_id" && c.Value == workspaceId.ToString("D"));
         jwt.Claims.Should().Contain(c => c.Type == ClaimTypes.Role && c.Value == "Admin");
+        jwt.Claims.Should().Contain(c => c.Type == SessionFingerprint.JwtClaimType && c.Value == fpHash);
     }
 
     [Fact]
@@ -43,8 +45,9 @@ public sealed class AccessTokenIssuerTests
         };
         var issuer = new AccessTokenIssuer(options);
         var userId = Guid.NewGuid();
+        var (_, fpHash) = SessionFingerprint.Generate();
 
-        var token = issuer.Issue(userId, workspaceId: null, role: null);
+        var token = issuer.Issue(userId, workspaceId: null, role: null, fpHash);
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
         jwt.Claims.Should().NotContain(c => c.Type == "workspace_id");

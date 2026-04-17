@@ -26,7 +26,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<AccessTokenIssuer>(),
             sp.GetRequiredService<IIdentityStore>()));
 
-        services
+        var authenticationBuilder = services
             .AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -72,25 +72,48 @@ public static class ServiceCollectionExtensions
                         }
 
                         return Task.CompletedTask;
+                    },
+                    OnTokenValidated = ctx =>
+                    {
+                        var fpClaim = ctx.Principal?.FindFirst(SessionFingerprint.JwtClaimType)?.Value;
+                        if (!ctx.Request.Cookies.TryGetValue(AuthCookies.FingerprintCookieName, out var fpCookie) ||
+                            string.IsNullOrWhiteSpace(fpCookie) ||
+                            !SessionFingerprint.MatchesCookieToClaim(fpCookie, fpClaim))
+                        {
+                            ctx.Fail(new SecurityTokenValidationException("Invalid session fingerprint."));
+                        }
+
+                        return Task.CompletedTask;
                     }
                 };
-            })
-            .AddGoogle("Google", options =>
+            });
+
+        // OAuth handlers reject empty ClientId at runtime; only register when fully configured.
+        if (!string.IsNullOrWhiteSpace(config["Auth:Google:ClientId"]) &&
+            !string.IsNullOrWhiteSpace(config["Auth:Google:ClientSecret"]))
+        {
+            authenticationBuilder.AddGoogle("Google", options =>
             {
                 options.SignInScheme = ExternalCookieScheme;
-                options.ClientId = config["Auth:Google:ClientId"] ?? "";
-                options.ClientSecret = config["Auth:Google:ClientSecret"] ?? "";
+                options.ClientId = config["Auth:Google:ClientId"]!;
+                options.ClientSecret = config["Auth:Google:ClientSecret"]!;
                 options.CallbackPath = "/auth/callback/google";
-            })
-            .AddGitHub("GitHub", options =>
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(config["Auth:GitHub:ClientId"]) &&
+            !string.IsNullOrWhiteSpace(config["Auth:GitHub:ClientSecret"]))
+        {
+            authenticationBuilder.AddGitHub("GitHub", options =>
             {
                 options.SignInScheme = ExternalCookieScheme;
-                options.ClientId = config["Auth:GitHub:ClientId"] ?? "";
-                options.ClientSecret = config["Auth:GitHub:ClientSecret"] ?? "";
+                options.ClientId = config["Auth:GitHub:ClientId"]!;
+                options.ClientSecret = config["Auth:GitHub:ClientSecret"]!;
                 options.CallbackPath = "/auth/callback/github";
                 options.Scope.Add("read:user");
                 options.Scope.Add("user:email");
             });
+        }
 
         services.AddAuthorization();
 

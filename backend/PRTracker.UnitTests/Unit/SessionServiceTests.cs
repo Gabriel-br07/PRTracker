@@ -21,11 +21,11 @@ public sealed class SessionServiceTests
         var issuer = new AccessTokenIssuer(options);
         var service = new SessionService(options, issuer, store);
 
-        var (_, _, rt1) = await service.CreateSessionFromExternalIdentity(
+        var (_, _, rt1, _) = await service.CreateSessionFromExternalIdentity(
             new UpsertExternalIdentityCommand("google", "sub", "a@b.com", "A"),
             CancellationToken.None);
 
-        var (at2, rt2) = await service.RotateRefreshToken(rt1, CancellationToken.None);
+        var (at2, rt2, _) = await service.RotateRefreshToken(rt1, CancellationToken.None);
 
         at2.Should().NotBeNullOrWhiteSpace();
         rt2.Should().NotBe(rt1);

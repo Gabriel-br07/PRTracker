@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -5,6 +6,7 @@ using PRTracker.Application.UseCases.Identity;
 using PRTracker.Infrastructure.Kafka;
 using PRTracker.Infrastructure.GitHub;
 using PRTracker.Infrastructure.Persistence;
+using PRTracker.Infrastructure.Persistence.Models;
 
 namespace PRTracker.Infrastructure;
 
@@ -12,14 +14,12 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddPrTrackerPersistence(this IServiceCollection services, IConfiguration config)
     {
-        var cs = config.GetConnectionString("Postgres");
-        if (string.IsNullOrWhiteSpace(cs))
-        {
-            throw new InvalidOperationException("Missing connection string 'Postgres'.");
-        }
+        var cs = PostgresConnectionSettings.Resolve(config);
 
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(cs));
         services.AddScoped<IIdentityStore, IdentityStore>();
+        services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddScoped<ICredentialAuthentication, CredentialAuthenticationService>();
 
         return services;
     }

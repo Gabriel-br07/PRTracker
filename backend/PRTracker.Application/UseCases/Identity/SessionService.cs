@@ -13,7 +13,8 @@ public sealed class SessionService
         _store = store;
     }
 
-    public async Task<(UserRecord user, string accessToken, string refreshToken)> CreateSessionFromExternalIdentity(
+    public async Task<(UserRecord user, string accessToken, string refreshToken, string fingerprintPlainHex)>
+        CreateSessionFromExternalIdentity(
         UpsertExternalIdentityCommand cmd,
         CancellationToken ct)
     {
@@ -36,14 +37,17 @@ public sealed class SessionService
 
         await _store.StoreRefreshToken(record, ct);
 
-        var accessToken = _accessTokenIssuer.Issue(user.UserId, workspaceId: null, role: null);
-        return (user, accessToken, refreshTokenPlain);
+        var (fingerprintPlainHex, fpHash) = SessionFingerprint.Generate();
+        var accessToken = _accessTokenIssuer.Issue(user.UserId, workspaceId: null, role: null, fpHash);
+        return (user, accessToken, refreshTokenPlain, fingerprintPlainHex);
     }
 
     /// <summary>
     /// Issues a new session (access + refresh tokens) for an existing user (e.g. dev login).
     /// </summary>
-    public async Task<(string accessToken, string refreshToken)> CreateSessionForExistingUserAsync(UserRecord user, CancellationToken ct)
+    public async Task<(string accessToken, string refreshToken, string fingerprintPlainHex)> CreateSessionForExistingUserAsync(
+        UserRecord user,
+        CancellationToken ct)
     {
         var refreshTokenPlain = RefreshTokenCrypto.GenerateToken();
         var refreshTokenHash = RefreshTokenCrypto.HashToken(refreshTokenPlain, _options.RefreshTokenPepper);
@@ -62,11 +66,14 @@ public sealed class SessionService
 
         await _store.StoreRefreshToken(record, ct);
 
-        var accessToken = _accessTokenIssuer.Issue(user.UserId, workspaceId: null, role: null);
-        return (accessToken, refreshTokenPlain);
+        var (fingerprintPlainHex, fpHash) = SessionFingerprint.Generate();
+        var accessToken = _accessTokenIssuer.Issue(user.UserId, workspaceId: null, role: null, fpHash);
+        return (accessToken, refreshTokenPlain, fingerprintPlainHex);
     }
 
-    public async Task<(string accessToken, string refreshToken)> RotateRefreshToken(string refreshTokenPlain, CancellationToken ct)
+    public async Task<(string accessToken, string refreshToken, string fingerprintPlainHex)> RotateRefreshToken(
+        string refreshTokenPlain,
+        CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
         var providedHash = RefreshTokenCrypto.HashToken(refreshTokenPlain, _options.RefreshTokenPepper);
@@ -103,8 +110,9 @@ public sealed class SessionService
         await _store.StoreRefreshToken(replacement, ct);
         await _store.RevokeRefreshToken(existing.Id, now, replacedByTokenId: newId, ct);
 
-        var accessToken = _accessTokenIssuer.Issue(existing.UserId, workspaceId: null, role: null);
-        return (accessToken, newPlain);
+        var (fingerprintPlainHex, fpHash) = SessionFingerprint.Generate();
+        var accessToken = _accessTokenIssuer.Issue(existing.UserId, workspaceId: null, role: null, fpHash);
+        return (accessToken, newPlain, fingerprintPlainHex);
     }
 }
 

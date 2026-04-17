@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PRTracker.Infrastructure.Persistence;
@@ -9,12 +10,18 @@ public sealed class DevSeedRunner
 {
     private readonly AppDbContext _db;
     private readonly DevSeedOptions _options;
+    private readonly IPasswordHasher<User> _passwordHasher;
     private readonly ILogger<DevSeedRunner> _logger;
 
-    public DevSeedRunner(AppDbContext db, IOptions<DevSeedOptions> options, ILogger<DevSeedRunner> logger)
+    public DevSeedRunner(
+        AppDbContext db,
+        IOptions<DevSeedOptions> options,
+        IPasswordHasher<User> passwordHasher,
+        ILogger<DevSeedRunner> logger)
     {
         _db = db;
         _options = options.Value;
+        _passwordHasher = passwordHasher;
         _logger = logger;
     }
 
@@ -44,13 +51,21 @@ public sealed class DevSeedRunner
                 UpdatedAt = now
             };
             _db.Users.Add(user);
-            await _db.SaveChangesAsync(ct);
             _logger.LogInformation("Dev seed: created user {Email}", email);
         }
         else
         {
             _logger.LogInformation("Dev seed: user already exists {Email}", email);
         }
+
+        var plainPassword = (_options.UserPassword ?? "").Trim();
+        if (!string.IsNullOrWhiteSpace(plainPassword))
+        {
+            user.PasswordHash = _passwordHasher.HashPassword(user, plainPassword);
+            user.UpdatedAt = now;
+        }
+
+        await _db.SaveChangesAsync(ct);
 
         var workspace = await _db.Workspaces.FirstOrDefaultAsync(w => w.Name == workspaceName, ct);
         if (workspace is null)
