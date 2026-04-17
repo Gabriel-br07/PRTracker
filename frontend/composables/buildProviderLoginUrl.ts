@@ -6,7 +6,7 @@ export function buildProviderLoginUrl(
   provider: 'google' | 'github',
   returnUrl: string
 ): string {
-  const path = provider === 'google' ? '/auth/login/google' : '/auth/login/github'
+  const path = provider === 'google' ? '/oauth/google' : '/oauth/github'
   const url = new URL(path, apiBaseUrl)
   url.searchParams.set('returnUrl', returnUrl)
   return url.toString()

@@ -11,5 +11,13 @@ export function useAuth() {
     window.location.href = buildProviderLoginUrl(config.public.apiBaseUrl, 'github', returnUrl)
   }
 
-  return { loginWithGoogle, loginWithGitHub }
+  async function signInWithPassword(email: string, password: string) {
+    const { request } = useApiClient()
+    return await request<{ status: string; userId: string }>('/sessions', {
+      method: 'POST',
+      body: { email, password }
+    })
+  }
+
+  return { loginWithGoogle, loginWithGitHub, signInWithPassword }
 }
