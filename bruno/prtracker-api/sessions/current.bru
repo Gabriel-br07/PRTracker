@@ -1,12 +1,12 @@
 meta {
-  name: me
+  name: current
   type: http
   seq: 4
   tags: smoke
 }
 
 get {
-  url: {{baseUrl}}/auth/me
+  url: {{baseUrl}}/sessions/current
   body: none
   auth: none
 }

@@ -1,12 +1,12 @@
 meta {
-  name: dev-login
+  name: create
   type: http
   seq: 3
   tags: smoke
 }
 
 post {
-  url: {{baseUrl}}/auth/dev/login
+  url: {{baseUrl}}/sessions
   body: json
   auth: none
 }
@@ -31,7 +31,7 @@ script:post-response {
 }
 
 tests {
-  test("dev login 200", function() {
+  test("session create 200", function() {
     expect(res.getStatus()).to.equal(200);
   });
 }
