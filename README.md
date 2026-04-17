@@ -29,7 +29,7 @@ flowchart LR
 ```
 
 - **Frontend** ([`frontend/`](frontend/)): Nuxt 4, Vue 3, TypeScript, Pinia, Nuxt UI, Tailwind 4. Authenticated app routes under `/app/**` are client-rendered (`ssr: false`).
-- **Backend** ([`backend/`](backend/)): .NET 10, EF Core + Npgsql, cookie sessions, GitHub/Google OAuth, GitHub App webhooks, optional Kafka producer/consumer.
+- **Backend** ([`backend/`](backend/)): .NET 10, EF Core + Npgsql, JWT access tokens in HttpOnly cookies (`POST /sessions`, OAuth via `/oauth/*`), GitHub/Google OAuth, GitHub App webhooks, optional Kafka producer/consumer.
 - **Local infrastructure** ([`docker-compose.yml`](docker-compose.yml)): PostgreSQL 16, Kafka (Bitnami, KRaft), topic init, Kafka UI. There are **no Dockerfiles for the app** yet (see CI).
 
 ## Tech stack
@@ -58,20 +58,21 @@ git clone <repository-url>
 cd PRTracker
 ```
 
-### Step 1 — Environment files
+### Step 1 — Environment file
 
 From the **repository root**:
 
 1. Copy [`.env.example`](.env.example) → `.env`
-2. Copy [`.env.secrets.example`](.env.secrets.example) → `.env.secrets`
-3. Edit `.env.secrets` and set real local values for at least: `POSTGRES_PASSWORD`, `ConnectionStrings__Postgres` (same password), `Session__JwtSigningKey`, `Session__RefreshTokenPepper`, `DevSeed__UserPassword`, and optionally `Kafka__BootstrapServers` if you use Kafka.
+2. Edit `.env` and set real local values for at least: `POSTGRES_PASSWORD`, `ConnectionStrings__Postgres` (same password), `Session__JwtSigningKey`, `Session__RefreshTokenPepper`, `DevSeed__UserPassword`, and optionally `Kafka__BootstrapServers` if you use Kafka.
 
-`docker compose` loads `.env` and `.env.secrets` for Postgres (and Compose variable substitution). **.NET apps** read configuration from **process environment variables** (shell, IDE launch profile, or values exported from `.env.secrets`).
+   If you still have a separate `.env.secrets` from an older setup, merge its variables into `.env` and delete `.env.secrets`.
 
-**PowerShell — load secrets into the current session** (run from **`backend/`** after Docker is up):
+`docker compose` loads `.env` for Postgres (and Compose variable substitution). **.NET apps** read configuration from **process environment variables** (shell, IDE launch profile, or the repo-root `.env` loaded automatically when you `dotnet run` the API from typical working directories).
+
+**PowerShell — load `.env` into the current session** (optional; run from **`backend/`** after Docker is up):
 
 ```powershell
-Get-Content ..\.env.secrets | ForEach-Object {
+Get-Content ..\.env | ForEach-Object {
   if ($_ -match '^\s*#' -or $_ -match '^\s*$') { return }
   $pair = $_ -split '=', 2
   if ($pair.Length -eq 2) { Set-Item -Path "env:$($pair[0].Trim())" -Value $pair[1].Trim() }
@@ -125,12 +126,14 @@ cd backend
 dotnet run --project PRTracker.Worker/PRTracker.Worker.csproj
 ```
 
-### Step 6 — Dev login (email + password)
+### Step 6 — Email + password session (dev user)
 
-After bootstrap, a dev user and default workspace exist (`DevSeed__UserEmail`, `DevSeed__WorkspaceName` in config).
+After bootstrap, the dev user has a password hash derived from `DevSeed__UserPassword`, and a default workspace exists (`DevSeed__UserEmail`, `DevSeed__WorkspaceName` in config).
 
-- **POST** `/auth/dev/login` with JSON `{ "email": "<DevSeed__UserEmail>", "password": "<DevSeed__UserPassword>" }`
-- Only when **Development** and **`DevSeed:Enabled`**; otherwise **404** (not for production).
+- **POST** `/sessions` with JSON `{ "email": "<DevSeed__UserEmail>", "password": "<DevSeed__UserPassword>" }` — sets HttpOnly session cookies (JWT access + refresh + OWASP-style fingerprint binding) and optional CSRF cookie.
+- **GET** `/sessions/current` — returns `{ userId }` when the access cookie is valid.
+
+See also **OAuth** entry points: **GET** `/oauth/google` and **GET** `/oauth/github` (with `returnUrl` query); provider callback URLs remain **`/auth/callback/google`** and **`/auth/callback/github`** in your OAuth app registration.
 
 ### Step 7 — Frontend
 
@@ -228,18 +231,17 @@ See [`bruno/prtracker-api/README.md`](bruno/prtracker-api/README.md) for the col
 | [`docs/`](docs/) | API inventory, validation checklist, CI reference snippets |
 | [`bruno/prtracker-api/`](bruno/prtracker-api/) | Bruno API collection |
 | [`.github/workflows/`](.github/workflows/) | CI (build, test, lint, format, E2E) |
-| Root | [`docker-compose.yml`](docker-compose.yml), [`.env.example`](.env.example), [`.env.secrets.example`](.env.secrets.example) |
+| Root | [`docker-compose.yml`](docker-compose.yml), [`.env.example`](.env.example) |
 
 ## Environment variables
 
-- **[`.env.example`](.env.example)** — non-secret defaults (ports, topic names, dev seed flags). Copied to `.env`; used by Docker Compose.
-- **[`.env.secrets.example`](.env.secrets.example)** — secrets and connection strings for local use. Copied to `.env.secrets` (gitignored). **Never commit** real `.env` or `.env.secrets`.
+- **[`.env.example`](.env.example)** — single template for local development: ports, topic names, dev seed flags, and **placeholder** secrets (`CHANGE_ME`, etc.). Copy to **`.env`** (gitignored) and replace placeholders. **Never commit** a real `.env`.
 
-.NET configuration uses the standard `__` nested key convention (e.g. `ConnectionStrings__Postgres`, `Session__JwtSigningKey`, `Kafka__BootstrapServers`). See the example files for the full set of keys used locally.
+.NET configuration uses the standard `__` nested key convention (e.g. `ConnectionStrings__Postgres`, `Session__JwtSigningKey`, `Kafka__BootstrapServers`). See [`.env.example`](.env.example) for the keys used locally.
 
 ## Development notes
 
-- **Cookies and CSRF**: Session cookies are HttpOnly; mutating requests that use cookie auth require the **`X-CSRF`** header (the frontend sets this when applicable). Details: [`docs/api-inventory.md`](docs/api-inventory.md).
+- **Cookies and CSRF**: Access, refresh, and fingerprint cookies are HttpOnly; the JWT includes a `fp_hash` claim bound to the fingerprint cookie (mitigates token sidejacking per OWASP JWT guidance). Mutating requests that use cookie auth require the **`X-CSRF`** header (the frontend sets this when applicable). Details: [`docs/api-inventory.md`](docs/api-inventory.md).
 - **GitHub webhooks**: `POST /github/webhooks` validates `X-Hub-Signature-256` when `GitHubApp__WebhookSecret` is configured and deduplicates using `X-GitHub-Delivery`. Do not log full payloads or secrets.
 - **Kafka**: Optional for API startup; configure `Kafka__BootstrapServers` when exercising webhooks → Kafka → Worker.
 
@@ -260,7 +262,7 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs:
 
 ## Security reminders
 
-- Do **not** commit `.env`, `.env.secrets`, keys, or webhook secrets — only tracked `*.example` templates.
+- Do **not** commit `.env`, keys, or webhook secrets — only the tracked [`.env.example`](.env.example) template.
 - Treat GitHub webhooks as untrusted input; verify signatures and enforce idempotency (see above).
 
 ## License

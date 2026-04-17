@@ -1,5 +1,6 @@
-# Local secrets (never commit)
+# Local env (never commit)
 .env
+# Legacy single-file split; safe to delete if you use unified `.env` only
 .env.secrets
 
 # OS / IDE

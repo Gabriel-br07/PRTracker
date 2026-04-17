@@ -4,8 +4,8 @@ Open this folder (`bruno/prtracker-api`) as a Bruno collection.
 
 ## Local environment
 
-1. Copy repo root [`.env.example`](../.env.example) → `.env` and [`.env.secrets.example`](../.env.secrets.example) → `.env.secrets`.
-2. In Bruno **Local** environment, set `devPassword` to the same value as `DevSeed__UserPassword` in `.env.secrets` (do not commit real values).
+1. Copy repo root [`.env.example`](../.env.example) → `.env` and set `DevSeed__UserPassword` (and other placeholders) locally.
+2. In Bruno **Local** environment, set `devPassword` to the same value as `DevSeed__UserPassword` in `.env` (do not commit real values).
 3. Ensure `baseUrl` matches your API (default `http://localhost:5000`).
 
 ## Run smoke tests (CLI)
