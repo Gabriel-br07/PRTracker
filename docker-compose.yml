@@ -19,7 +19,7 @@ services:
       retries: 20
 
   kafka:
-    image: docker.io/bitnami/kafka:4.2
+    image: docker.io/soldevelo/kafka:4.2
     container_name: prtracker-kafka
     hostname: kafka
     ports:
@@ -45,7 +45,7 @@ services:
       start_period: 40s
 
   kafka-init:
-    image: docker.io/bitnami/kafka:4.2
+    image: docker.io/soldevelo/kafka:4.2
     container_name: prtracker-kafka-init
     depends_on:
       kafka:
